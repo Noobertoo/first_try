@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parseur de Rapports pour Anki</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 30px;
+        }
+
+        @media (max-width: 900px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .panel h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 400px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .stats {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .stats-item {
+            display: inline-block;
+            margin-right: 20px;
+            padding: 8px 15px;
+            background: #e9ecef;
+            border-radius: 5px;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .stats-item span {
+            color: #667eea;
+            font-size: 1.2em;
+        }
+
+        .preview {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .preview table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .preview th, .preview td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        .preview th {
+            background: #667eea;
+            color: white;
+        }
+
+        .preview tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .preview tr:hover {
+            background: #e9ecef;
+        }
+
+        .instructions {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .instructions h3 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+
+        .instructions ul {
+            margin-left: 20px;
+            color: #856404;
+        }
+
+        .instructions li {
+            margin-bottom: 5px;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .success-message {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 Parseur de Rapports pour Anki</h1>
+            <p>Transformez vos rapports structurés en fichiers CSV importables dans Anki</p>
+        </header>
+
+        <div class="main-content">
+            <div class="panel">
+                <h2>📝 Rapport d'Entrée</h2>
+                <textarea id="inputText" placeholder="Collez votre rapport ici...
+
+Le rapport doit être structuré avec :
+- Des séparateurs : -----
+- Des sections en chiffres romains (I., II., III., etc.)
+- Des questions numérotées (1., 2., 3., etc.)
+- Des réponses précédées de 'Réponse :'"></textarea>
+                
+                <div class="button-group">
+                    <button class="btn-primary" onclick="parseReport()">🔄 Parser le Rapport</button>
+                    <button class="btn-secondary" onclick="loadExample()">📄 Charger Exemple</button>
+                    <button class="btn-secondary" onclick="clearAll()">🗑️ Tout Effacer</button>
+                </div>
+
+                <div id="errorMessage" class="error-message"></div>
+                <div id="successMessage" class="success-message"></div>
+
+                <div class="stats" id="stats" style="display: none;">
+                    <div class="stats-item">Questions: <span id="questionCount">0</span></div>
+                    <div class="stats-item">Termes Glossaire: <span id="glossaryCount">0</span></div>
+                    <div class="stats-item">Total Cartes: <span id="totalCount">0</span></div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>📊 Aperçu & Export</h2>
+                <div class="preview" id="preview">
+                    <p style="color: #6c757d; text-align: center; padding: 50px 0;">
+                        L'aperçu des cartes s'affichera ici après le parsing
+                    </p>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn-success" onclick="downloadCSV()">💾 Télécharger CSV</button>
+                    <button class="btn-secondary" onclick="copyToClipboard()">📋 Copier dans le Presse-papier</button>
+                </div>
+
+                <div class="instructions">
+                    <h3>📖 Instructions</h3>
+                    <ul>
+                        <li>Le rapport doit contenir des sections marquées par des chiffres romains (I., II., III.)</li>
+                        <li>Les sections doivent être séparées par des lignes contenant "-----"</li>
+                        <li>Les questions doivent être numérotées (1., 2., 3., etc.)</li>
+                        <li>Les réponses doivent commencer par "Réponse :"</li>
+                        <li>Le glossaire doit avoir un format Terme [tabulation] Définition</li>
+                        <li>Le CSV généré sera compatible avec Anki (format: Question;Réponse)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let parsedCards = [];
+
+        function loadExample() {
+            const example = `Guide d'Étude : Phénomènes de l'Apport d'Énergie et de Relaxation en IRM
+
+Ce guide d'étude est conçu pour approfondir la compréhension des processus physiques liés à l'apport d'énergie par radiofréquence et aux mécanismes de relaxation qui s'ensuivent dans le cadre de l'imagerie par résonance magnétique (IRM).
+
+
+--------------------------------------------------------------------------------
+
+
+I. Questionnaire d'Évaluation
+
+Répondez aux questions suivantes en vous basant sur les informations fournies dans les sources. Chaque réponse doit comporter deux à trois phrases.
+
+1. Quelles sont les deux approches utilisées pour décrire les phénomènes se produisant lors de l'apport d'énergie aux protons ?
+2. D'un point de vue quantique, à quoi correspondent les positions parallèle et antiparallèle des protons ?
+3. Quelle condition doit être remplie par l'onde de radiofréquence (RF) pour qu'il y ait un transfert d'énergie vers les protons ?
+
+
+--------------------------------------------------------------------------------
+
+
+II. Corrigé du Questionnaire
+
+1. Réponse : Les deux approches sont l'approche énergétique (ou quantique) et l'approche vectorielle. Elles décrivent des phénomènes qui se déroulent simultanément pendant que l'énergie est apportée au système.
+2. Réponse : Dans l'approche quantique, la position parallèle des protons est assimilée à un niveau de basse énergie (E_1). À l'inverse, la position antiparallèle correspond à un niveau de haute énergie (E_2).
+3. Réponse : L'apport d'énergie n'a lieu que si l'onde RF transporte une énergie (E_{RF}) exactement égale à l'écart d'énergie (\\Delta E) entre les deux niveaux. Cette relation est définie par l'équation E_{RF} = h \\cdot \\nu_{RF} = \\Delta E = h \\cdot \\gamma \\cdot B_0 / 2\\pi.
+
+
+--------------------------------------------------------------------------------
+
+
+III. Glossaire des Termes Clés
+
+Terme	Définition
+Aimantation longitudinale (M_z)	Composante du vecteur d'aimantation macroscopique alignée avec l'axe du champ magnétique principal B_0.
+Aimantation transversale (M_{xy})	Composante du vecteur d'aimantation située dans le plan perpendiculaire à B_0, résultant de la mise en phase des spins.
+B0	Champ magnétique statique principal appliqué lors de l'examen IRM.`;
+
+            document.getElementById('inputText').value = example;
+        }
+
+        function clearAll() {
+            document.getElementById('inputText').value = '';
+            document.getElementById('preview').innerHTML = '<p style="color: #6c757d; text-align: center; padding: 50px 0;">L\'aperçu des cartes s\'affichera ici après le parsing</p>';
+            document.getElementById('stats').style.display = 'none';
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('successMessage').style.display = 'none';
+            parsedCards = [];
+        }
+
+        function parseReport() {
+            const input = document.getElementById('inputText').value.trim();
+            const errorMessage = document.getElementById('errorMessage');
+            const successMessage = document.getElementById('successMessage');
+            
+            errorMessage.style.display = 'none';
+            successMessage.style.display = 'none';
+
+            if (!input) {
+                showError('Veuillez entrer un rapport à parser.');
+                return;
+            }
+
+            try {
+                parsedCards = [];
+                
+                // Split by separator lines (----- or similar)
+                const sections = input.split(/^-{3,}\s*$/m);
+                
+                let questions = {};
+                let answers = {};
+                let glossary = [];
+                
+                // Process each section
+                sections.forEach(section => {
+                    section = section.trim();
+                    if (!section) return;
+                    
+                    // Check for Roman numeral sections
+                    const romanNumeralMatch = section.match(/^([IVX]+)\.\s+(.+)$/m);
+                    
+                    if (romanNumeralMatch) {
+                        const sectionType = romanNumeralMatch[2].toLowerCase();
+                        
+                        // Extract questions (numbered items without "Réponse :")
+                        const questionMatches = section.matchAll(/^(\d+)\.\s+(.+?)(?=\n\d+\.|\n\n|$)/gms);
+                        
+                        for (const match of questionMatches) {
+                            const qNum = match[1];
+                            const qText = match[2].trim();
+                            
+                            // Check if this is a question (doesn't contain "Réponse :")
+                            if (!qText.includes('Réponse :') && !sectionType.includes('corrigé')) {
+                                questions[qNum] = qText;
+                            }
+                            
+                            // Check if this is an answer
+                            if (qText.includes('Réponse :')) {
+                                const answerText = qText.replace(/^Réponse\s*:\s*/i, '').trim();
+                                answers[qNum] = answerText;
+                            }
+                        }
+                        
+                        // Also check for answers in a different format
+                        const answerLines = section.split('\n');
+                        answerLines.forEach(line => {
+                            const answerMatch = line.match(/^(\d+)\.\s*Réponse\s*:\s*(.+)$/i);
+                            if (answerMatch) {
+                                answers[answerMatch[1]] = answerMatch[2].trim();
+                            }
+                        });
+                        
+                        // Extract glossary entries (table format with tabs)
+                        const lines = section.split('\n');
+                        let inGlossary = false;
+                        
+                        lines.forEach(line => {
+                            // Skip header line
+                            if (line.toLowerCase().includes('terme') && line.toLowerCase().includes('définition')) {
+                                inGlossary = true;
+                                return;
+                            }
+                            
+                            if (inGlossary && line.includes('\t')) {
+                                const parts = line.split('\t');
+                                if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
+                                    glossary.push({
+                                        term: parts[0].trim(),
+                                        definition: parts[1].trim()
+                                    });
+                                }
+                            }
+                        });
+                    }
+                });
+                
+                // Create cards from Q&A pairs
+                Object.keys(questions).forEach(qNum => {
+                    if (answers[qNum]) {
+                        parsedCards.push({
+                            type: 'question',
+                            front: questions[qNum],
+                            back: answers[qNum]
+                        });
+                    }
+                });
+                
+                // Create cards from glossary
+                glossary.forEach(entry => {
+                    parsedCards.push({
+                        type: 'glossary',
+                        front: entry.term,
+                        back: entry.definition
+                    });
+                });
+                
+                // Update stats
+                const questionCards = parsedCards.filter(c => c.type === 'question').length;
+                const glossaryCards = parsedCards.filter(c => c.type === 'glossary').length;
+                
+                document.getElementById('questionCount').textContent = questionCards;
+                document.getElementById('glossaryCount').textContent = glossaryCards;
+                document.getElementById('totalCount').textContent = parsedCards.length;
+                document.getElementById('stats').style.display = 'block';
+                
+                // Show preview
+                showPreview();
+                
+                if (parsedCards.length > 0) {
+                    showSuccess(`Succès ! ${parsedCards.length} cartes générées.`);
+                } else {
+                    showError('Aucune carte n\'a pu être extraite. Vérifiez le format de votre rapport.');
+                }
+                
+            } catch (error) {
+                showError('Erreur lors du parsing : ' + error.message);
+            }
+        }
+
+        function showPreview() {
+            const previewDiv = document.getElementById('preview');
+            
+            if (parsedCards.length === 0) {
+                previewDiv.innerHTML = '<p style="color: #6c757d; text-align: center; padding: 50px 0;">Aucune carte à afficher</p>';
+                return;
+            }
+            
+            let html = '<table><thead><tr><th>Type</th><th>Recto (Question/Terme)</th><th>Verso (Réponse/Définition)</th></tr></thead><tbody>';
+            
+            parsedCards.forEach(card => {
+                const typeLabel = card.type === 'question' ? '❓ Question' : '📖 Glossaire';
+                html += `<tr>
+                    <td>${typeLabel}</td>
+                    <td>${escapeHtml(card.front)}</td>
+                    <td>${escapeHtml(card.back)}</td>
+                </tr>`;
+            });
+            
+            html += '</tbody></table>';
+            previewDiv.innerHTML = html;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function downloadCSV() {
+            if (parsedCards.length === 0) {
+                showError('Aucune carte à exporter. Veuillez d\'abord parser un rapport.');
+                return;
+            }
+            
+            // Create CSV content (semicolon-separated for Anki)
+            let csvContent = 'Front;Back\n';
+            
+            parsedCards.forEach(card => {
+                // Escape quotes and handle special characters
+                const front = card.front.replace(/"/g, '""');
+                const back = card.back.replace(/"/g, '""');
+                csvContent += `"${front}";"${back}"\n`;
+            });
+            
+            // Create and download file
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', 'anki_cards_' + new Date().toISOString().slice(0,10) + '.csv');
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showSuccess('Fichier CSV téléchargé avec succès !');
+        }
+
+        function copyToClipboard() {
+            if (parsedCards.length === 0) {
+                showError('Aucune carte à copier. Veuillez d\'abord parser un rapport.');
+                return;
+            }
+            
+            // Create CSV content
+            let csvContent = 'Front;Back\n';
+            
+            parsedCards.forEach(card => {
+                const front = card.front.replace(/"/g, '""');
+                const back = card.back.replace(/"/g, '""');
+                csvContent += `"${front}";"${back}"\n`;
+            });
+            
+            navigator.clipboard.writeText(csvContent).then(() => {
+                showSuccess('Contenu CSV copié dans le presse-papier !');
+            }).catch(err => {
+                showError('Erreur lors de la copie : ' + err);
+            });
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            document.getElementById('successMessage').style.display = 'none';
+        }
+
+        function showSuccess(message) {
+            const successDiv = document.getElementById('successMessage');
+            successDiv.textContent = message;
+            successDiv.style.display = 'block';
+            document.getElementById('errorMessage').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
